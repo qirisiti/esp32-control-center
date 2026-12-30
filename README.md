@@ -7,7 +7,7 @@ timed window for wireless firmware updates. The board serves the dashboard
 directly to a browser on your local network.
 
 Start with [ControlCenterV2](ControlCenterV2/). It plots signal strength and
-free RAM every two seconds, shows uptime and PSRAM, and supports rainbow,
+free RAM every second, shows uptime and PSRAM, and supports rainbow,
 solid, breathing, pulse and off modes.
 
 ## Build and upload
@@ -70,6 +70,16 @@ dashboard. The LED and controls should match your selection. OTA should be
 locked. ControlCenterV2 saves changed lighting settings together in NVS.
 Reapplying unchanged settings skips the write. Without a valid saved record,
 the board starts in rainbow mode at 25% brightness with purple selected.
+
+## Live telemetry
+
+Allow TCP ports 80 and 81 on the trusted LAN. After dashboard authentication,
+the browser obtains a token from `/api/stream-token` and sends it as the first
+text frame to `ws://<device-ip>:81/ws`. Keep the token private. Up to four
+clients can receive the same JSON as `GET /api/status` once per second.
+The stream reconnects automatically. Open two tabs and apply a lighting
+change in one to check that the other follows unless it has unsaved edits.
+Lighting writes still use `POST /api/light`.
 
 ## Wireless updates
 

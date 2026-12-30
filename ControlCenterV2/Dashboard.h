@@ -42,7 +42,8 @@ header{
 h1{font-size:24px;letter-spacing:3px;margin:0}
 h2{font-size:17px;margin-top:0}
 small{color:#8492aa}
-.online{color:#4ade80;font-size:13px}
+#connection{color:#fbbf24;font-size:13px}
+#connection.online{color:#4ade80}
 .grid{
   display:grid;
   grid-template-columns:repeat(2,1fr);
@@ -96,7 +97,7 @@ button:hover{background:#906eef}
     <h1>ESP32 Control Center v2</h1>
     <small>ESP32-S3 Control Center</small>
   </div>
-  <span class="online" id="connection">Connecting</span>
+  <span id="connection" role="status">Connecting</span>
 </header>
 
 <div class="grid">
@@ -170,7 +171,10 @@ el('brightness').oninput = () => {
   el('level').textContent = el('brightness').value;
 };
 
-let initialized = false;
+let editing = false;
+for (const id of ['mode', 'color', 'brightness']) {
+  el(id).addEventListener('input', () => { editing = true; });
+}
 
 const history = {signal:[],ram:[]};
 
@@ -217,48 +221,73 @@ function plot(id, values, value, min, max, color) {
   ctx.stroke();
 }
 
-async function refresh() {
-  try {
-    const response = await fetch('/api/status', {
-      cache:'no-store'
-    });
+function renderStatus(d) {
+  el('connection').className = 'online';
+  el('connection').textContent = 'Online';
+  el('rssi').textContent = d.rssi + ' dBm';
+  el('ip').textContent = d.ip;
 
-    if (!response.ok) throw new Error();
+  plot('signalGraph',history.signal,d.rssi,
+       -100,-15,'#4ade80');
 
-    const d = await response.json();
+  plot('ramGraph',history.ram,d.ram,
+       0,358400,'#a78bfa');
+  el('ram').textContent =
+    (d.ram / 1024).toFixed(0) + ' KB';
+  el('psram').textContent =
+    (d.psram / 1048576).toFixed(2) + ' MB';
+  el('flash').textContent =
+    (d.flash / 1048576).toFixed(0) + ' MB';
+  el('uptime').textContent = d.uptime + ' seconds';
 
-    el('connection').textContent = 'Online';
-    el('rssi').textContent = d.rssi + ' dBm';
-    el('ip').textContent = d.ip;
+  el('ota').textContent = !d.ota
+    ? 'Locked'
+    : d.remaining === -1
+      ? 'Unlocked indefinitely'
+      : 'Unlocked (' + d.remaining + 's)';
 
-    plot('signalGraph',history.signal,d.rssi,
-         -100,-15,'#4ade80');
+  if (!editing) {
+    el('color').value = '#' + d.color;
+    el('brightness').value = d.brightness;
+    el('level').textContent = d.brightness;
+    el('mode').value = d.mode;
+  }
+}
 
-    plot('ramGraph',history.ram,d.ram,
-         0,358400,'#a78bfa');
-    el('ram').textContent =
-      (d.ram / 1024).toFixed(0) + ' KB';
-    el('psram').textContent =
-      (d.psram / 1048576).toFixed(2) + ' MB';
-    el('flash').textContent =
-      (d.flash / 1048576).toFixed(0) + ' MB';
-    el('uptime').textContent = d.uptime + ' seconds';
-
-    el('ota').textContent = !d.ota
-      ? 'Locked'
-      : d.remaining === -1
-        ? 'Unlocked indefinitely'
-        : 'Unlocked (' + d.remaining + 's)';
-
-    if (!initialized) {
-      el('color').value = '#' + d.color;
-      el('brightness').value = d.brightness;
-      el('level').textContent = d.brightness;
-      el('mode').value = d.mode;
-      initialized = true;
-    }
-  } catch {
+let retryDelay = 1000;
+async function connect() {
+  el('connection').textContent = 'Connecting';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6000);
+  function retry() {
+    el('connection').className = '';
     el('connection').textContent = 'Disconnected';
+    setTimeout(connect, retryDelay);
+    retryDelay = Math.min(15000, retryDelay * 2);
+  }
+  try {
+    const response = await fetch('/api/stream-token', {
+      cache: 'no-store', signal: controller.signal
+    });
+    if (!response.ok) throw new Error();
+    const token = await response.text();
+    const ws = new WebSocket('ws://' + location.hostname + ':81/ws');
+    let watchdog = setTimeout(() => ws.close(), 6000);
+    ws.onopen = () => ws.send(token);
+    ws.onmessage = event => {
+      renderStatus(JSON.parse(event.data));
+      retryDelay = 1000;
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => ws.close(), 6000);
+    };
+    ws.onclose = () => {
+      clearTimeout(watchdog);
+      retry();
+    };
+  } catch {
+    retry();
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -276,6 +305,9 @@ el('apply').onclick = async () => {
       body
     });
 
+    if (response.ok && body.get('mode') === el('mode').value &&
+        body.get('brightness') === el('brightness').value &&
+        body.get('color') === el('color').value.slice(1)) editing = false;
     el('message').textContent =
       response.ok ? 'Lighting updated' : 'Update failed';
   } catch {
@@ -283,8 +315,7 @@ el('apply').onclick = async () => {
   }
 };
 
-refresh();
-setInterval(refresh, 2000);
+connect();
 </script>
 
 </body>
@@ -300,8 +331,7 @@ bool panelAuth() {
   return false;
 }
 
-void sendSystemStatus() {
-  if (!panelAuth()) return;
+void formatStatus(char* json, size_t capacity) {
 
   long remaining = 0;
 
@@ -316,9 +346,7 @@ void sendSystemStatus() {
     }
   }
 
-  char json[512];
-
-  snprintf(json, sizeof(json),
+  snprintf(json, capacity,
     "{\"ip\":\"%s\",\"rssi\":%ld,"
     "\"ram\":%u,\"psram\":%u,\"flash\":%u,"
     "\"uptime\":%lu,\"ota\":%s,"
@@ -336,7 +364,14 @@ void sendSystemStatus() {
     brightness,
     lightMode.c_str()
   );
+}
 
+#include "Telemetry.h"
+
+void sendSystemStatus() {
+  if (!panelAuth()) return;
+  char json[512];
+  formatStatus(json, sizeof(json));
   panel.sendHeader("Cache-Control", "no-store");
   panel.send(200, "application/json", json);
 }
@@ -485,6 +520,7 @@ void dashboardSetup() {
     panel.send_P(200, "text/html", DASHBOARD);
   });
 
+  panel.on("/api/stream-token", HTTP_GET, telemetry::sendToken);
   panel.on("/api/status", HTTP_GET, sendSystemStatus);
   panel.on("/api/light", HTTP_POST, updateLighting);
 
@@ -505,6 +541,7 @@ void dashboardLoop() {
       }
 
       panel.begin();
+      telemetry::start();
       panelRunning = true;
 
       Serial0.print("Control Center: http://");
@@ -512,9 +549,11 @@ void dashboardLoop() {
     }
 
     panel.handleClient();
+    telemetry::tick();
 
   } else if (panelRunning) {
 
+    telemetry::stop();
     panel.stop();
     panelRunning = false;
   }
