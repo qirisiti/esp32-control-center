@@ -62,16 +62,16 @@ void renderOtaAdmin() {
 <style>
 *{box-sizing:border-box}
 body{
-  background:#080d17;
+  background:#090f19;
   color:#e8edf7;
   font-family:system-ui,sans-serif;
   margin:0;
 }
 main{max-width:600px;margin:auto;padding:24px}
-h1{letter-spacing:2px;font-size:24px}
+h1{letter-spacing:-.5px;font-size:24px}
 small{color:#8492aa}
 .card{
-  background:#121b2b;
+  background:#101a29;
   border:1px solid #263650;
   border-radius:16px;
   padding:24px;
@@ -91,9 +91,9 @@ button{
   cursor:pointer;
   touch-action:manipulation;
 }
-.unlock{background:#7955db}
+.unlock{background:#50ddef;color:#061824;font-weight:700}
 .lock{background:#a12e40}
-a{color:#a5b4fc}
+a{color:#51deef}
 .status{font-weight:bold;font-size:24px}
 </style>
 
@@ -102,7 +102,7 @@ a{color:#a5b4fc}
 <main>
 
 <h1>ESP32 Control Center</h1>
-<small>Firmware Administration v2.1</small>
+<small>Firmware &amp; restart</small>
 
 <div class="card">
   <small>OTA status</small>

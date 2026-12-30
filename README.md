@@ -7,8 +7,8 @@ timed window for wireless firmware updates. The board serves the dashboard
 directly to a browser on your local network.
 
 Start with [ControlCenterV2](ControlCenterV2/). It plots signal strength and
-free RAM every second, shows uptime and PSRAM, and supports rainbow,
-solid, breathing, pulse and off modes.
+free RAM every second, shows uptime, CPU frequency and free PSRAM, and
+supports rainbow, solid, breathing, pulse and off modes.
 
 ## Build and upload
 

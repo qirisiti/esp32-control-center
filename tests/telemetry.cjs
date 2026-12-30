@@ -9,6 +9,7 @@ const ctx = new Proxy({}, {get: () => () => {}});
 const document = {
   getElementById(id) {
     return elements[id] ??= {
+      style: {setProperty() {}},
       getContext: () => ctx,
       addEventListener(event, fn) { this[event] = fn; }
     };
@@ -36,10 +37,13 @@ const page = {
   assert.equal(socket.sent, 'token');
   function update(mode) {
     socket.onmessage({data: JSON.stringify({mode, color:'00ff00', brightness:'60',
-      ram:10000, psram:123456, flash:1234567, ota:true, remaining:42})});
+      uptime:90061, cpu:240, heap:327680, ram:10000, psram:123456, flash:1234567, ota:true, remaining:42})});
   }
   update('solid');
   assert.equal(elements.ota.textContent, 'Unlocked (42s)');
+  assert.equal(elements.uptime.textContent, "1d 01:01:01");
+  assert.equal(elements.cpu.textContent, "240 MHz");
+  assert.equal(elements.apply.disabled, false);
   assert.equal(elements.mode.value, 'solid');
   elements.mode.value = 'pulse';
   elements.mode.input();

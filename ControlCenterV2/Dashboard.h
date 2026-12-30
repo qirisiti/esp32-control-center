@@ -17,166 +17,166 @@ int brightness = 25;
 unsigned long lastLight = 0;
 
 const char DASHBOARD[] PROGMEM = R"HTML(
-<!DOCTYPE html>
-<html>
-<head>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta charset="UTF-8">
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ESP32 Control Center</title>
-
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;
-  background:#080d17;
-  color:#e8edf7;
-  font-family:system-ui,sans-serif;
+:root{color-scheme:dark;--line:#243246;--muted:#9baec5;--cyan:#51deef;--bg:#090f19}
+body{margin:0;background:var(--bg);color:#eff6ff;font:15px/1.45 system-ui,sans-serif}
+header{border-bottom:1px solid var(--line);background:#0e1623}
+main,nav{width:min(1140px,92%);margin:auto}
+nav,.row,.brand,.links{display:flex;align-items:center;gap:14px}
+nav,.row{justify-content:space-between}
+nav{min-height:74px}
+.brand{font-weight:700;font-size:18px;letter-spacing:-.6px;gap:9px}
+.brand svg{color:var(--cyan)}
+.links{gap:26px}
+a{color:var(--muted);text-decoration:none;font-weight:550;font-size:14px}
+a:hover,.action{color:var(--cyan)}
+#connection{color:#ffbc69;font-size:13px;font-weight:600}
+#connection.online{color:#51e4ae}
+#connection:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 11px currentColor;margin-right:8px}
+main{padding:32px 0 50px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,3vw,35px);letter-spacing:-1px}
+h2{font-size:19px;letter-spacing:-.5px}
+small,label,dt,.sub{color:var(--muted);font-size:14px}
+.kicker{font:600 11px monospace;color:var(--cyan);letter-spacing:2px}
+.grid,.charts,.metrics{display:grid;gap:18px}
+.grid{grid-template-columns:1.8fr 1fr}
+section,article{min-width:0}
+.card{background:#101a29;border:1px solid var(--line);border-radius:18px;padding:24px}
+.hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(110deg,#12243a,#10243b 55%,#0c3647);padding:30px}
+.hero:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(#557492 1px,transparent 1px) 0 0/16px 16px;opacity:.35;mask-image:linear-gradient(90deg,transparent 35%,black)}
+.board{position:absolute;right:3%;top:4%;height:92%;width:34%;z-index:-1}
+.hero h1{margin:6px 0}
+.metrics{grid-template-columns:repeat(2,1fr);width:65%;margin:25px 0 0}
+dd{margin:4px 0 0;font:600 16px monospace}
+.charts{grid-template-columns:1fr 1fr}
+#performance{margin:28px 0 14px}
+.value{font-size:26px;font-weight:600;margin:6px 0 8px;letter-spacing:-.7px}
+canvas{width:100%;height:88px;display:block}
+.axis{font:12px monospace;color:var(--muted);margin-top:6px}
+#lighting{display:flex;flex-direction:column;gap:18px}
+.preview{height:100px;border-radius:13px;display:grid;place-items:center;background:radial-gradient(ellipse at center,var(--glow,#163144),#091220 72%)}
+.bulb{width:42px;height:42px;border-radius:50%;background:var(--lamp,#344862);box-shadow:0 0 30px var(--lamp);border:2px solid #ffffff40}
+select,button,.picker{border-radius:10px;width:100%;padding:12px 14px;font:inherit;color:inherit;border:1px solid #33445d;background:#0b1422;cursor:pointer}
+select,.picker{margin-top:7px}
+.picker{padding:7px 12px;justify-content:flex-start;font-family:monospace}
+input{cursor:pointer}
+input[type=color]{padding:0;width:48px;height:32px;border:0;background:none}
+input[type=range]{accent-color:var(--cyan);width:100%;margin:13px 0 0}
+button{background:#50ddef;color:#061824;font-weight:700;border:0}
+button:hover{filter:brightness(1.1)}
+button:disabled{opacity:.5;cursor:wait}
+#message{font-size:13px;min-height:19px;text-align:center;color:var(--cyan);margin-top:-9px}
+#firmware{margin-top:18px;flex-wrap:wrap}
+#firmware strong{color:#e2eefc}
+.action{padding:10px 16px;border:1px solid #35506a;border-radius:10px}
+@media(max-width:930px){.grid{grid-template-columns:1fr}.hero{padding:22px}.links{gap:14px}}
+@media(max-width:680px){
+nav{flex-wrap:wrap;padding:16px 0}.links{order:3;width:100%;justify-content:space-between}
+main{padding:16px 0}.card{padding:17px}.brand{font-size:16px}.metrics{width:100%;margin-top:30px}
+.board{height:53%;right:1%}.charts{gap:10px}.charts article{padding:12px}.value{font-size:20px}
+small,label,dt,.sub{font-size:13px}dd{font-size:14px}.axis{font-size:10px}
+#performance{margin-top:20px}.row{gap:6px}#firmware{gap:14px}
 }
-main{max-width:850px;margin:auto;padding:24px}
-header{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  margin-bottom:28px
-}
-h1{font-size:24px;letter-spacing:3px;margin:0}
-h2{font-size:17px;margin-top:0}
-small{color:#8492aa}
-#connection{color:#fbbf24;font-size:13px}
-#connection.online{color:#4ade80}
-.grid{
-  display:grid;
-  grid-template-columns:repeat(2,1fr);
-  gap:12px
-}
-.card{
-  padding:20px;
-  background:#121b2b;
-  border:1px solid #263650;
-  border-radius:16px;
-  margin-bottom:14px
-}
-.value{font-size:23px;font-weight:700;margin-top:8px}
-label{display:block;margin:16px 0 8px}
-input[type=color]{
-  width:100%;
-  height:55px;
-  border:0;
-  background:transparent
-}
-input[type=range]{width:100%;accent-color:#8b5cf6}
-select,button{
-  width:100%;
-  padding:13px;
-  font:inherit;
-  border-radius:9px;
-  border:1px solid #33445c;
-  color:white;
-  background:#1b293e
-}
-button{
-  margin-top:18px;
-  background:#7955db;
-  border:0;
-  cursor:pointer
-}
-button:hover{background:#906eef}
-#message{font-size:13px;color:#a5b4fc}
-@media(max-width:400px){
-  main{padding:15px}
-  .value{font-size:19px}
-}
-</style>
-</head>
-
+@media(max-width:380px){.charts{grid-template-columns:1fr}.brand{font-size:14px}.links a{font-size:12px}}
+</style></head>
 <body>
+<header><nav>
+<div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="20" height="20" rx="4"/><path d="M11 2v4m5-4v4m5-4v4M11 26v4m5-4v4m5-4v4M2 11h4m-4 5h4m-4 5h4m20-10h4m-4 5h4m-4 5h4"/><rect x="12" y="12" width="8" height="8" rx="1"/></svg>ESP32 Control Center</div>
+<div class="links"><a href="#overview">Overview</a><a href="#performance">Performance</a><a href="#lighting">Lighting</a><a href="#firmware">Firmware</a></div>
+<span id="connection" role="status">Connecting</span>
+</nav></header>
 <main>
-
-<header>
-  <div>
-    <h1>ESP32 Control Center v2</h1>
-    <small>ESP32-S3 Control Center</small>
-  </div>
-  <span id="connection" role="status">Connecting</span>
-</header>
-
 <div class="grid">
-
-  <div class="card">
-    <small>Wi-Fi signal</small>
-    <div class="value" id="rssi">--</div>
-    <canvas id="signalGraph" width="300" height="80"
-            style="width:100%;margin-top:12px"></canvas>
-    <small>Last 60 seconds</small>
-  </div>
-
-  <div class="card">
-    <small>IP address</small>
-    <div class="value" id="ip">--</div>
-  </div>
-
-  <div class="card">
-    <small>Free internal RAM</small>
-    <div class="value" id="ram">--</div>
-    <canvas id="ramGraph" width="300" height="80"
-            style="width:100%;margin-top:12px"></canvas>
-    <small>Last 60 seconds</small>
-  </div>
-
-  <div class="card">
-    <small>Free PSRAM</small>
-    <div class="value" id="psram">--</div>
-  </div>
-
+<section>
+<article id="overview" class="card hero">
+<svg class="board" viewBox="0 0 240 240" aria-hidden="true">
+<defs>
+<pattern id="pins" width="18" height="11" patternUnits="userSpaceOnUse"><circle cx="9" cy="5.5" r="3" fill="#082436" stroke="#94cbd2" stroke-width="1.5"/></pattern>
+<linearGradient id="metal" x2="1" y2="1"><stop stop-color="#bcdcea"/><stop offset="1" stop-color="#5185a1"/></linearGradient>
+</defs>
+<g transform="translate(120 120) rotate(24) translate(-56 -101)">
+<rect y="5" width="112" height="202" rx="9" fill="#061322"/>
+<rect width="112" height="202" rx="9" fill="#114059" stroke="#4392ac"/>
+<path d="M23 39H16v83h19v38h16M88 49h9v75H74v39M79 90v37H48v14" fill="none" stroke="#22869d" stroke-width="2"/>
+<path fill="url(#pins)" d="M0 5h18v192H0zM90 5h18v192H90z"/>
+<rect x="24" y="6" width="64" height="106" rx="3" fill="#092334"/>
+<path d="M31 28V12h8v12h8V12h8v12h8V12h8v16h9" stroke="#e9bc79" stroke-width="3" fill="none"/>
+<rect x="25" y="34" width="62" height="76" rx="3" fill="url(#metal)"/>
+<text x="56" y="69" text-anchor="middle" fill="#173c53" font-family="monospace" font-weight="bold" font-size="12">ESP32</text>
+<text x="56" y="83" text-anchor="middle" fill="#173c53" font-family="monospace" font-size="10">S3</text>
+<path d="M25 122h12v7H25zM25 136h12v7H25zM75 140h9v13h-9z" fill="#b2bec4"/>
+<rect x="44" y="133" width="22" height="22" fill="#071925"/>
+<circle cx="79" cy="121" r="6" fill="#53e1ee" id="led"/>
+<path d="M21 168h16v17H21zM74 168h16v17H74zM41 179h29v26H41z" fill="url(#metal)"/>
+<circle cx="29" cy="176" r="5" fill="#092334"/><circle cx="82" cy="176" r="5" fill="#092334"/>
+</g></svg>
+<div class="kicker">DEVICE OVERVIEW</div>
+<h1>ESP32-S3</h1><p class="sub">Local IP &nbsp; <span id="ip">—</span></p>
+<dl class="metrics"><div><dt>Uptime</dt><dd id="uptime">—</dd></div>
+<div><dt>Flash capacity</dt><dd id="flash">—</dd></div>
+<div><dt>Free PSRAM</dt><dd id="psram">—</dd></div>
+<div><dt>CPU frequency</dt><dd id="cpu">—</dd></div></dl>
+</article>
+<div id="performance" class="row"><h2>Performance</h2><small>Last 30 samples</small></div>
+<div class="charts">
+<article class="card"><small>Wi-Fi signal</small><div class="value" id="rssi">—</div>
+<canvas id="signalGraph" width="480" height="176" aria-label="Wi-Fi signal history"></canvas>
+<div class="row axis"><span>−100 to −15 dBm</span><span>Now</span></div></article>
+<article class="card"><small>Free RAM</small><div class="value" id="ram">—</div>
+<canvas id="ramGraph" width="480" height="176" aria-label="Free memory history"></canvas>
+<div class="row axis"><span id="ramScale">—</span><span>Now</span></div></article>
 </div>
-
-<div class="card">
-  <h2>Lighting</h2>
-
-  <label>Color</label>
-  <input type="color" id="color" value="#8b5cf6">
-
-  <label>Brightness: <span id="level">25</span>%</label>
-  <input type="range" id="brightness"
-         min="0" max="100" value="25">
-
-  <label>Animation</label>
-  <select id="mode">
-    <option value="flow">Rainbow Flow</option>
-    <option value="solid">Solid Color</option>
-    <option value="breath">Breathing</option>
-    <option value="pulse">Soft Pulse</option>
-    <option value="off">Off</option>
-  </select>
-
-  <button id="apply">Apply lighting</button>
-  <p id="message"></p>
-</div>
-
-<div class="card">
-  <h2>System information</h2>
-    <p><a style="color:#a5b4fc" href="/ota-admin/">
-    Open OTA Administration</a></p>
-  <p>OTA: <strong id="ota">--</strong></p>
-  <p>Flash capacity: <strong id="flash">--</strong></p>
-  <p>Uptime: <strong id="uptime">--</strong></p>
-</div>
-
+</section>
+<section class="card" id="lighting">
+<div class="row"><h2>Lighting</h2><small>RGB · GPIO 48</small></div>
+<div class="preview" id="preview"><div class="bulb"></div></div>
+<label>Effect<select id="mode"><option value="flow">Rainbow flow</option><option value="solid">Solid color</option><option value="breath">Breathing</option><option value="pulse">Soft pulse</option><option value="off">Off</option></select></label>
+<label>Color<span class="picker row"><input type="color" id="color" value="#8b5cf6"><span id="hex">#8B5CF6</span></span></label>
+<label><span class="row">Brightness<span><span id="level">—</span>%</span></span>
+<input type="range" id="brightness" min="0" max="100" value="25"></label>
+<button id="apply" disabled>Apply lighting</button>
+<div id="message" role="status">Waiting for device</div>
+</section></div>
+<section class="card row" id="firmware">
+<div><h2>Firmware &amp; restart</h2><p class="sub">OTA access &nbsp; <strong id="ota">—</strong></p></div>
+<a class="action" href="/ota-admin/">Open administration ↗</a>
+</section>
 </main>
-
 <script>
 const el = id => document.getElementById(id);
 
-el('brightness').oninput = () => {
-  el('level').textContent = el('brightness').value;
-};
-
 let editing = false;
+let ready = false;
+function preview() {
+  const mode = el('mode').value;
+  const color = el('color').value;
+  const level = el('brightness').value;
+  el('level').textContent = level;
+  el('hex').textContent = color.toUpperCase();
+  const lamp = mode === 'off' || Number(level) === 0 ? '#243143' :
+    mode === 'flow' ? 'conic-gradient(#ff697d,#fac86a,#49e8b1,#509fff,#cd83ff,#ff697d)' : color;
+  el('preview').style.setProperty('--lamp', lamp);
+  el('preview').style.setProperty('--glow', mode === 'off' || !Number(level) ?
+    '#152638' : (mode === 'flow' ? '#498edb' : color) +
+    Math.round(40 + level * 1.5).toString(16));
+  el('led').style.fill = mode === 'flow' && Number(level) ? '#51deef' : lamp;
+}
 for (const id of ['mode', 'color', 'brightness']) {
-  el(id).addEventListener('input', () => { editing = true; });
+  el(id).addEventListener('input', () => {
+    editing = true;
+    el('message').textContent = 'Unsaved changes';
+    preview();
+  });
 }
 
-const history = {signal:[],ram:[]};
+const samples = {signal:[],ram:[]};
 
 function plot(id, values, value, min, max, color) {
 
@@ -207,13 +207,17 @@ function plot(id, values, value, min, max, color) {
 
   values.forEach((v,i) => {
 
-    const x = w*i/29;
+    const x = (w-10)*(30-values.length+i)/29+5;
 
     const ratio = Math.max(0,
       Math.min(1,(v-min)/(max-min)));
 
     const y = h-4-ratio*(h-8);
 
+    if(i === values.length-1) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x-4,y-4,8,8);
+    }
     if(i===0) ctx.moveTo(x,y);
     else ctx.lineTo(x,y);
   });
@@ -227,18 +231,28 @@ function renderStatus(d) {
   el('rssi').textContent = d.rssi + ' dBm';
   el('ip').textContent = d.ip;
 
-  plot('signalGraph',history.signal,d.rssi,
+  plot('signalGraph',samples.signal,d.rssi,
        -100,-15,'#4ade80');
 
-  plot('ramGraph',history.ram,d.ram,
-       0,358400,'#a78bfa');
+  const ceiling = Math.ceil(Math.max(d.heap || 0,d.ram,...samples.ram)/65536)*64 || 64;
+  plot('ramGraph',samples.ram,d.ram, 0,ceiling*1024,'#a78bfa');
+  el('ramScale').textContent = '0 to ' + ceiling + ' KiB';
   el('ram').textContent =
-    (d.ram / 1024).toFixed(0) + ' KB';
+    (d.ram / 1024).toFixed(0) + ' KiB';
   el('psram').textContent =
-    (d.psram / 1048576).toFixed(2) + ' MB';
+    (d.psram / 1048576).toFixed(2) + ' MiB';
   el('flash').textContent =
-    (d.flash / 1048576).toFixed(0) + ' MB';
-  el('uptime').textContent = d.uptime + ' seconds';
+    (d.flash / 1048576).toFixed(0) + ' MiB';
+  el('cpu').textContent = d.cpu + ' MHz';
+  const t = d.uptime;
+  el('uptime').textContent = (t >= 86400 ? Math.floor(t/86400)+'d ' : '') +
+    [Math.floor(t/3600)%24,Math.floor(t/60)%60,t%60]
+      .map(v => String(v).padStart(2,'0')).join(':');
+  if (!ready) {
+    ready = true;
+    el('apply').disabled = false;
+    if (!editing) el('message').textContent = 'Settings synced';
+  }
 
   el('ota').textContent = !d.ota
     ? 'Locked'
@@ -251,6 +265,7 @@ function renderStatus(d) {
     el('brightness').value = d.brightness;
     el('level').textContent = d.brightness;
     el('mode').value = d.mode;
+    preview();
   }
 }
 
@@ -260,6 +275,10 @@ async function connect() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 6000);
   function retry() {
+    ready = false;
+    el('apply').disabled = true;
+    el('ota').textContent = 'Unknown';
+    el('message').textContent = editing ? 'Unsaved changes' : 'Waiting for device';
     el('connection').className = '';
     el('connection').textContent = 'Disconnected';
     setTimeout(connect, retryDelay);
@@ -349,7 +368,7 @@ void formatStatus(char* json, size_t capacity) {
   snprintf(json, capacity,
     "{\"ip\":\"%s\",\"rssi\":%ld,"
     "\"ram\":%u,\"psram\":%u,\"flash\":%u,"
-    "\"uptime\":%lu,\"ota\":%s,"
+    "\"cpu\":%u,\"heap\":%u,\"uptime\":%lu,\"ota\":%s,"
     "\"remaining\":%ld,\"color\":\"%06lX\","
     "\"brightness\":%d,\"mode\":\"%s\"}",
     WiFi.localIP().toString().c_str(),
@@ -357,6 +376,7 @@ void formatStatus(char* json, size_t capacity) {
     ESP.getFreeHeap(),
     ESP.getFreePsram(),
     ESP.getFlashChipSize(),
+    ESP.getCpuFreqMHz(), ESP.getHeapSize(),
     millis() / 1000UL,
     otaOpen ? "true" : "false",
     remaining,
