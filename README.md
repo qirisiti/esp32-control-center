@@ -96,3 +96,7 @@ Keep each feature in its own commit with its documentation and tests.
 [GitHub Actions](.github/workflows/compile.yml) compiles all five sketches
 using empty credential templates. Verify Wi-Fi, LED behavior and OTA on
 hardware separately.
+
+## License
+
+[MIT License](LICENSE) © 2026 Qirisiti
