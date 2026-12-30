@@ -1,0 +1,402 @@
+
+#pragma once
+
+#include <WebServer.h>
+
+WebServer panel(80);
+
+const int RGB_PIN = 48;
+
+bool panelRunning = false;
+String lightMode = "flow";
+
+uint32_t lightColor = 0x8B5CF6;
+int brightness = 25;
+
+unsigned long lastLight = 0;
+
+const char DASHBOARD[] PROGMEM = R"HTML(
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="UTF-8">
+<title>ESP32 Control Center</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#080d17;
+  color:#e8edf7;
+  font-family:system-ui,sans-serif;
+}
+main{max-width:850px;margin:auto;padding:24px}
+header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:28px
+}
+h1{font-size:24px;letter-spacing:3px;margin:0}
+h2{font-size:17px;margin-top:0}
+small{color:#8492aa}
+.online{color:#4ade80;font-size:13px}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:12px
+}
+.card{
+  padding:20px;
+  background:#121b2b;
+  border:1px solid #263650;
+  border-radius:16px;
+  margin-bottom:14px
+}
+.value{font-size:23px;font-weight:700;margin-top:8px}
+label{display:block;margin:16px 0 8px}
+input[type=color]{
+  width:100%;
+  height:55px;
+  border:0;
+  background:transparent
+}
+input[type=range]{width:100%;accent-color:#8b5cf6}
+select,button{
+  width:100%;
+  padding:13px;
+  font:inherit;
+  border-radius:9px;
+  border:1px solid #33445c;
+  color:white;
+  background:#1b293e
+}
+button{
+  margin-top:18px;
+  background:#7955db;
+  border:0;
+  cursor:pointer
+}
+button:hover{background:#906eef}
+#message{font-size:13px;color:#a5b4fc}
+@media(max-width:400px){
+  main{padding:15px}
+  .value{font-size:19px}
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header>
+  <div>
+    <h1>ESP32 Control Center</h1>
+    <small>ESP32-S3 Control Center</small>
+  </div>
+  <span class="online" id="connection">Connecting</span>
+</header>
+
+<div class="grid">
+
+  <div class="card">
+    <small>Wi-Fi signal</small>
+    <div class="value" id="rssi">--</div>
+  </div>
+
+  <div class="card">
+    <small>IP address</small>
+    <div class="value" id="ip">--</div>
+  </div>
+
+  <div class="card">
+    <small>Free internal RAM</small>
+    <div class="value" id="ram">--</div>
+  </div>
+
+  <div class="card">
+    <small>Free PSRAM</small>
+    <div class="value" id="psram">--</div>
+  </div>
+
+</div>
+
+<div class="card">
+  <h2>Lighting</h2>
+
+  <label>Color</label>
+  <input type="color" id="color" value="#8b5cf6">
+
+  <label>Brightness: <span id="level">25</span>%</label>
+  <input type="range" id="brightness"
+         min="0" max="100" value="25">
+
+  <label>Animation</label>
+  <select id="mode">
+    <option value="flow">Rainbow Flow</option>
+    <option value="solid">Solid Color</option>
+    <option value="off">Off</option>
+  </select>
+
+  <button id="apply">Apply lighting</button>
+  <p id="message"></p>
+</div>
+
+<div class="card">
+  <h2>System information</h2>
+  <p>OTA: <strong id="ota">--</strong></p>
+  <p>Flash capacity: <strong id="flash">--</strong></p>
+  <p>Uptime: <strong id="uptime">--</strong></p>
+</div>
+
+</main>
+
+<script>
+const el = id => document.getElementById(id);
+
+el('brightness').oninput = () => {
+  el('level').textContent = el('brightness').value;
+};
+
+let initialized = false;
+
+async function refresh() {
+  try {
+    const response = await fetch('/api/status', {
+      cache:'no-store'
+    });
+
+    if (!response.ok) throw new Error();
+
+    const d = await response.json();
+
+    el('connection').textContent = 'Online';
+    el('rssi').textContent = d.rssi + ' dBm';
+    el('ip').textContent = d.ip;
+    el('ram').textContent =
+      (d.ram / 1024).toFixed(0) + ' KB';
+    el('psram').textContent =
+      (d.psram / 1048576).toFixed(2) + ' MB';
+    el('flash').textContent =
+      (d.flash / 1048576).toFixed(0) + ' MB';
+    el('uptime').textContent = d.uptime + ' seconds';
+
+    el('ota').textContent = !d.ota
+      ? 'Locked'
+      : d.remaining === -1
+        ? 'Unlocked indefinitely'
+        : 'Unlocked (' + d.remaining + 's)';
+
+    if (!initialized) {
+      el('color').value = '#' + d.color;
+      el('brightness').value = d.brightness;
+      el('level').textContent = d.brightness;
+      el('mode').value = d.mode;
+      initialized = true;
+    }
+  } catch {
+    el('connection').textContent = 'Disconnected';
+  }
+}
+
+el('apply').onclick = async () => {
+  try {
+    const body = new URLSearchParams({
+      color:el('color').value.slice(1),
+      brightness:el('brightness').value,
+      mode:el('mode').value
+    });
+
+    const response = await fetch('/api/light', {
+      method:'POST',
+      headers:{'X-Qirisiti-Control':'1'},
+      body
+    });
+
+    el('message').textContent =
+      response.ok ? 'Lighting updated' : 'Update failed';
+  } catch {
+    el('message').textContent = 'Connection failed';
+  }
+};
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+
+</body>
+</html>
+)HTML";
+
+bool panelAuth() {
+  if (panel.authenticate("admin", dashboardPassword)) {
+    return true;
+  }
+
+  panel.requestAuthentication(DIGEST_AUTH, "Qirisiti");
+  return false;
+}
+
+void sendSystemStatus() {
+  if (!panelAuth()) return;
+
+  long remaining = 0;
+
+  if (otaOpen) {
+    if (otaDuration == 0) {
+      remaining = -1;
+    } else {
+      unsigned long elapsed = millis() - otaStarted;
+      remaining = elapsed < otaDuration
+        ? (otaDuration - elapsed) / 1000UL
+        : 0;
+    }
+  }
+
+  char json[512];
+
+  snprintf(json, sizeof(json),
+    "{\"ip\":\"%s\",\"rssi\":%ld,"
+    "\"ram\":%u,\"psram\":%u,\"flash\":%u,"
+    "\"uptime\":%lu,\"ota\":%s,"
+    "\"remaining\":%ld,\"color\":\"%06lX\","
+    "\"brightness\":%d,\"mode\":\"%s\"}",
+    WiFi.localIP().toString().c_str(),
+    (long)WiFi.RSSI(),
+    ESP.getFreeHeap(),
+    ESP.getFreePsram(),
+    ESP.getFlashChipSize(),
+    millis() / 1000UL,
+    otaOpen ? "true" : "false",
+    remaining,
+    (unsigned long)lightColor,
+    brightness,
+    lightMode.c_str()
+  );
+
+  panel.sendHeader("Cache-Control", "no-store");
+  panel.send(200, "application/json", json);
+}
+
+void updateLighting() {
+  if (!panelAuth()) return;
+
+  if (panel.header("X-Qirisiti-Control") != "1") {
+    panel.send(403, "text/plain", "Forbidden");
+    return;
+  }
+
+  String mode = panel.arg("mode");
+  String color = panel.arg("color");
+  String level = panel.arg("brightness");
+
+  if (mode != "flow" && mode != "solid" &&
+      mode != "off") {
+    panel.send(400, "text/plain", "Invalid mode");
+    return;
+  }
+
+  if (color.length() != 6 || level.length() == 0 ||
+      level.length() > 3) {
+    panel.send(400, "text/plain", "Invalid value");
+    return;
+  }
+
+  for (unsigned int i = 0; i < color.length(); i++) {
+    if (!isxdigit(color[i])) {
+      panel.send(400, "text/plain", "Invalid color");
+      return;
+    }
+  }
+
+  for (unsigned int i = 0; i < level.length(); i++) {
+    if (!isdigit(level[i])) {
+      panel.send(400, "text/plain", "Invalid brightness");
+      return;
+    }
+  }
+
+  int value = level.toInt();
+
+  if (value < 0 || value > 100) {
+    panel.send(400, "text/plain", "Invalid brightness");
+    return;
+  }
+
+  lightMode = mode;
+  lightColor = strtoul(color.c_str(), nullptr, 16);
+  brightness = value;
+
+  panel.send(200, "text/plain", "OK");
+}
+
+void updateRGB() {
+  if (millis() - lastLight < 20) return;
+  lastLight = millis();
+
+  int r = 0, g = 0, b = 0;
+
+  if (lightMode == "solid") {
+    r = (lightColor >> 16) & 255;
+    g = (lightColor >> 8) & 255;
+    b = lightColor & 255;
+
+  } else if (lightMode == "flow") {
+    float t = millis() / 1800.0f;
+
+    r = 127 + 127 * sin(t);
+    g = 127 + 127 * sin(t + 2.094f);
+    b = 127 + 127 * sin(t + 4.188f);
+  }
+
+  rgbLedWrite(
+    RGB_PIN,
+    r * brightness / 100,
+    g * brightness / 100,
+    b * brightness / 100
+  );
+}
+
+void dashboardSetup() {
+
+  const char* headers[] = {"X-Qirisiti-Control"};
+  panel.collectHeaders(headers, 1);
+
+  panel.on("/", HTTP_GET, []() {
+    if (!panelAuth()) return;
+    panel.send_P(200, "text/html", DASHBOARD);
+  });
+
+  panel.on("/api/status", HTTP_GET, sendSystemStatus);
+  panel.on("/api/light", HTTP_POST, updateLighting);
+}
+
+void dashboardLoop() {
+
+  updateRGB();
+
+  if (WiFi.status() == WL_CONNECTED) {
+
+    if (!panelRunning) {
+
+      if (strlen(dashboardPassword) < 16 ||
+          strcmp(dashboardPassword, "YOUR_" "DASHBOARD_PASSWORD") == 0) {
+        return;
+      }
+
+      panel.begin();
+      panelRunning = true;
+
+      Serial0.print("Control Center: http://");
+      Serial0.println(WiFi.localIP());
+    }
+
+    panel.handleClient();
+
+  } else if (panelRunning) {
+
+    panel.stop();
+    panelRunning = false;
+  }
+}
