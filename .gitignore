@@ -1,0 +1,13 @@
+Secrets.h
+/BOARD.md
+/OTA-Build/
+build/
+*.bin
+*.elf
+*.map
+.env
+.env.*
+/.aws/
+/.codex/
+/.agents/
+/ls
