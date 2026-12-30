@@ -62,6 +62,15 @@ arduino-cli monitor --port "$port" --config baudrate=115200
 Read the IP address from UART0 and open `http://<device-ip>/` from the same
 network. Select **Solid Color**, choose a color and apply it to check the LED.
 
+### Check lighting persistence
+
+Select **Solid Color**, set a distinctive color and brightness, then click
+**Apply lighting**. Restart the board without erasing flash and reload the
+dashboard. The LED and controls should match your selection. OTA should be
+locked. ControlCenterV2 saves changed lighting settings together in NVS.
+Reapplying unchanged settings skips the write. Without a valid saved record,
+the board starts in rainbow mode at 25% brightness with purple selected.
+
 ## Wireless updates
 
 OTA starts locked. Open `http://<device-ip>/ota-admin/` to choose an access
