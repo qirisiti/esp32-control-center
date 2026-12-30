@@ -2,6 +2,7 @@
 #pragma once
 
 #include <WebServer.h>
+#include <Preferences.h>
 
 WebServer panel(80);
 
@@ -340,6 +341,38 @@ void sendSystemStatus() {
   panel.send(200, "application/json", json);
 }
 
+// NVS record v1: mode index, brightness, red, green, blue.
+// Keep this order stable across firmware upgrades.
+const char* const lightModes[] = {"flow", "solid", "off", "breath", "pulse"};
+constexpr size_t modeCount = sizeof(lightModes) / sizeof(lightModes[0]);
+constexpr char lightKey[] = "light-v1";
+
+void restoreLighting() {
+  Preferences prefs;
+  if (!prefs.begin("lighting", true)) return;
+
+  uint8_t data[5];
+  bool valid = prefs.isKey(lightKey) &&
+               prefs.getBytesLength(lightKey) == sizeof(data) &&
+               prefs.getBytes(lightKey, data, sizeof(data)) == sizeof(data);
+  prefs.end();
+  if (!valid || data[0] >= modeCount || data[1] > 100) return;
+
+  lightMode = lightModes[data[0]];
+  brightness = data[1];
+  lightColor = (uint32_t(data[2]) << 16) | (uint32_t(data[3]) << 8) | data[4];
+}
+
+bool saveLighting(uint8_t mode, uint8_t level, uint32_t color) {
+  const uint8_t data[] = {mode, level, uint8_t(color >> 16),
+                          uint8_t(color >> 8), uint8_t(color)};
+  Preferences prefs;
+  if (!prefs.begin("lighting", false)) return false;
+  bool saved = prefs.putBytes(lightKey, data, sizeof(data)) == sizeof(data);
+  prefs.end();
+  return saved;
+}
+
 void updateLighting() {
   if (!panelAuth()) return;
 
@@ -352,8 +385,9 @@ void updateLighting() {
   String color = panel.arg("color");
   String level = panel.arg("brightness");
 
-  if (mode != "flow" && mode != "solid" &&
-      mode != "off" && mode != "breath" && mode != "pulse") {
+  size_t index = 0;
+  while (index < modeCount && mode != lightModes[index]) ++index;
+  if (index == modeCount) {
     panel.send(400, "text/plain", "Invalid mode");
     return;
   }
@@ -385,9 +419,16 @@ void updateLighting() {
     return;
   }
 
-  lightMode = mode;
-  lightColor = strtoul(color.c_str(), nullptr, 16);
-  brightness = value;
+  uint32_t rgb = strtoul(color.c_str(), nullptr, 16);
+  if (mode != lightMode || rgb != lightColor || value != brightness) {
+    if (!saveLighting(index, value, rgb)) {
+      panel.send(500, "text/plain", "Could not save lighting");
+      return;
+    }
+    lightMode = mode;
+    lightColor = rgb;
+    brightness = value;
+  }
 
   panel.send(200, "text/plain", "OK");
 }
@@ -434,6 +475,7 @@ void updateRGB() {
 #include "OtaAdmin.h"
 
 void dashboardSetup() {
+  restoreLighting();
 
   const char* headers[] = {"X-Qirisiti-Control"};
   panel.collectHeaders(headers, 1);
