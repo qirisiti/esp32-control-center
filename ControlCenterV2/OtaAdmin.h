@@ -153,6 +153,16 @@ a{color:#a5b4fc}
 
 </div>
 
+<div class="card">
+  <h2>Device</h2>
+  <p>Restart the ESP32 and lock OTA. Saved lighting settings will be kept.</p>
+  <form method="POST" action="/ota-admin/control"
+        onsubmit="return confirm('Restart the ESP32 now? Connections will briefly drop.')">
+    <input type="hidden" name="csrf" value="__TOKEN__">
+    <button class="lock" type="submit" name="action" value="restart">Restart ESP32</button>
+  </form>
+</div>
+
 <a href="/">Return to Control Center</a>
 
 </main>
@@ -227,6 +237,25 @@ void otaAdminCommand() {
   }
 
   String action = panel.arg("action");
+
+  if (action == "restart") {
+    if (!browserForm) {
+      panel.send(403, "text/plain", "Use the administration form");
+      return;
+    }
+    closeOTA();
+    panel.sendHeader("Cache-Control", "no-store");
+    panel.send(202, "text/html",
+      "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
+      "<title>Restarting</title><h2>Restarting ESP32</h2>"
+      "<p>Saved settings are preserved. Wait for Wi-Fi to reconnect.</p>"
+      "<a href='/'>Return to dashboard</a>"
+      "<script>setTimeout(()=>location.replace('/'),8000)</script>");
+    // Let TCP deliver the confirmation before resetting the network stack.
+    delay(400);
+    ESP.restart();
+    return;
+  }
 
   if (action == "lock") {
 
