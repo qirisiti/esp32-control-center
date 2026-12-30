@@ -1,0 +1,35 @@
+name: Compile ESP32 sketches
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      INDEX_URL: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      FQBN: esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: '1.6.1'
+      - name: Install Arduino-ESP32
+        run: |
+          arduino-cli core update-index --additional-urls "$INDEX_URL"
+          arduino-cli core install esp32:esp32@4.0.0 --additional-urls "$INDEX_URL"
+      - name: Compile standalone sketches with empty credentials
+        run: |
+          for sketch in LightFlow WiFiConnect SecureOTA ControlCenter ControlCenterV2; do
+            echo "::group::$sketch"
+            if [[ -f "$sketch/Secrets.h.example" ]]; then
+              cp -n "$sketch/Secrets.h.example" "$sketch/Secrets.h"
+            fi
+            arduino-cli compile --fqbn "$FQBN" "$sketch"
+            echo "::endgroup::"
+          done
