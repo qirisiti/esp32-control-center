@@ -3,6 +3,7 @@
 
 #include <WebServer.h>
 #include <Preferences.h>
+#include <esp_ota_ops.h>
 
 WebServer panel(80);
 
@@ -73,6 +74,13 @@ button{background:#50ddef;color:#061824;font-weight:700;border:0}
 button:hover{filter:brightness(1.1)}
 button:disabled{opacity:.5;cursor:wait}
 #message{font-size:13px;min-height:19px;text-align:center;color:var(--cyan);margin-top:-9px}
+.usage{margin-top:18px}
+.meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:24px;margin:18px 0}
+.meters strong{font:600 16px monospace;color:var(--accent)}
+.meters progress{width:100%;display:block;height:9px;margin:10px 0;accent-color:var(--accent);border:none;border-radius:8px;overflow:hidden;background:#263650}
+.meters progress::-webkit-progress-bar{background:#263650}
+.meters progress::-webkit-progress-value{background:var(--accent)}
+.meters progress::-moz-progress-bar{background:var(--accent)}
 #firmware{margin-top:18px;flex-wrap:wrap}
 #firmware strong{color:#e2eefc}
 .action{padding:10px 16px;border:1px solid #35506a;border-radius:10px}
@@ -144,6 +152,27 @@ small,label,dt,.sub{font-size:13px}dd{font-size:14px}.axis{font-size:10px}
 <button id="apply" disabled>Apply lighting</button>
 <div id="message" role="status">Waiting for device</div>
 </section></div>
+<section class="card usage">
+<h2>Storage &amp; memory usage</h2>
+<div class="meters">
+<div style="--accent:#51deef">
+<div class="row">Firmware slot<strong id="appPercent">—</strong></div>
+<progress aria-label="Firmware slot used" id="appMeter" max="100" value="0"></progress>
+<small id="appBytes">Waiting for device</small>
+</div>
+<div style="--accent:#b99cff">
+<div class="row">Internal heap<strong id="internalPercent">—</strong></div>
+<progress aria-label="Internal heap used" id="internalMeter" max="100" value="0"></progress>
+<small id="internalBytes">Waiting for device</small>
+</div>
+<div style="--accent:#56e5bc">
+<div class="row">PSRAM<strong id="externalPercent">—</strong></div>
+<progress aria-label="PSRAM used" id="externalMeter" max="100" value="0"></progress>
+<small id="externalBytes">Waiting for device</small>
+</div>
+</div>
+<p class="sub">Firmware usage measures the running app against its own partition. Other flash partitions are reserved for updates and data.</p>
+</section>
 <section class="card row" id="firmware">
 <div><h2>Firmware &amp; restart</h2><p class="sub">OTA access &nbsp; <strong id="ota">—</strong></p></div>
 <a class="action" href="/ota-admin/">Open administration ↗</a>
@@ -225,7 +254,22 @@ function plot(id, values, value, min, max, color) {
   ctx.stroke();
 }
 
+function usage(id, used, total) {
+  const available = Number.isFinite(used) && Number.isFinite(total) &&
+    total > 0 && used >= 0 && used <= total;
+  const percent = available ? 100 * used / total : 0;
+  el(id + 'Meter').value = percent;
+  el(id + 'Percent').textContent = available ? percent.toFixed(1) + '%' : '—';
+  const size = bytes => bytes >= 1048576 ?
+    (bytes / 1048576).toFixed(2) + ' MiB' : (bytes / 1024).toFixed(1) + ' KiB';
+  el(id + 'Bytes').textContent = available ?
+    size(used) + ' of ' + size(total) + ' used' : 'Unavailable';
+}
+
 function renderStatus(d) {
+  usage('app', d.appBytes || NaN, d.appCapacity);
+  usage('internal', d.heap - d.ram, d.heap);
+  usage('external', d.psramTotal - d.psram, d.psramTotal);
   el('connection').className = 'online';
   el('connection').textContent = 'Online';
   el('rssi').textContent = d.rssi + ' dBm';
@@ -365,9 +409,13 @@ void formatStatus(char* json, size_t capacity) {
     }
   }
 
+  // The running image and its slot stay fixed until reboot.
+  static const esp_partition_t* app = esp_ota_get_running_partition();
+  static const uint32_t imageBytes = ESP.getSketchSize();
   snprintf(json, capacity,
     "{\"ip\":\"%s\",\"rssi\":%ld,"
     "\"ram\":%u,\"psram\":%u,\"flash\":%u,"
+    "\"appBytes\":%u,\"appCapacity\":%u,\"psramTotal\":%u,"
     "\"cpu\":%u,\"heap\":%u,\"uptime\":%lu,\"ota\":%s,"
     "\"remaining\":%ld,\"color\":\"%06lX\","
     "\"brightness\":%d,\"mode\":\"%s\"}",
@@ -376,6 +424,7 @@ void formatStatus(char* json, size_t capacity) {
     ESP.getFreeHeap(),
     ESP.getFreePsram(),
     ESP.getFlashChipSize(),
+    imageBytes, app ? (unsigned)app->size : 0U, ESP.getPsramSize(),
     ESP.getCpuFreqMHz(), ESP.getHeapSize(),
     millis() / 1000UL,
     otaOpen ? "true" : "false",

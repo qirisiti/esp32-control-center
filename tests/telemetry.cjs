@@ -35,11 +35,20 @@ const page = {
   await vm.runInNewContext(script, page);
   socket.onopen();
   assert.equal(socket.sent, 'token');
-  function update(mode) {
+  function update(mode, extras = {}) {
     socket.onmessage({data: JSON.stringify({mode, color:'00ff00', brightness:'60',
-      uptime:90061, cpu:240, heap:327680, ram:10000, psram:123456, flash:1234567, ota:true, remaining:42})});
+      uptime:90061, cpu:240, heap:327680, ram:245760, psram:8388608, psramTotal:8388608,
+      appBytes:1048576, appCapacity:3145728, flash:16777216, ota:true, remaining:42, ...extras})});
   }
   update('solid');
+  assert.equal(elements.appPercent.textContent, '33.3%');
+  assert.equal(elements.appBytes.textContent, '1.00 MiB of 3.00 MiB used');
+  assert.equal(elements.internalMeter.value, 25);
+  assert.equal(elements.externalPercent.textContent, '0.0%');
+  update('solid', {psramTotal:0, psram:0, ram:0, appCapacity:0});
+  assert.equal(elements.externalBytes.textContent, 'Unavailable');
+  assert.equal(elements.internalPercent.textContent, '100.0%');
+  assert.equal(elements.appPercent.textContent, '—');
   assert.equal(elements.ota.textContent, 'Unlocked (42s)');
   assert.equal(elements.uptime.textContent, "1d 01:01:01");
   assert.equal(elements.cpu.textContent, "240 MHz");

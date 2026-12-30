@@ -81,6 +81,13 @@ The stream reconnects automatically. Open two tabs and apply a lighting
 change in one to check that the other follows unless it has unsaved edits.
 Lighting writes still use `POST /api/light`.
 
+### Storage and memory usage
+
+The dashboard shows used bytes and percentages for the running firmware
+slot, internal heap and PSRAM. On the reference board, the firmware limit
+is 3 MiB per OTA slot. The 16 MiB flash also contains the other slot and
+data partitions. The meters use capacities reported by the device.
+
 ## Wireless updates
 
 OTA starts locked. Open `http://<device-ip>/ota-admin/` to choose an access
