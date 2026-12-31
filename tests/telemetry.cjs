@@ -67,5 +67,23 @@ const page = {
   assert.deepEqual([...timers.values()], [1000]);
   await [...timers.keys()][0]();
   assert.notEqual(socket, original);
-  console.log('Telemetry client checks passed');
+  let reads = 0;
+  page.fetch = async url => {
+    assert.equal(url, '/api/device');
+    reads++;
+    return {ok:true, json:async () => ({model:'ESP32-S3', revision:'v0.2', slot:'app1'})};
+  };
+  await elements.device.ontoggle();
+  assert.equal(reads, 0);
+  elements.device.open = true;
+  await elements.device.ontoggle();
+  assert.equal(reads, 1);
+  assert.equal(elements.model.textContent, 'ESP32-S3');
+  assert.equal(elements.revision.textContent, 'v0.2');
+  assert.equal(elements.slot.textContent, 'app1');
+  page.fetch = async () => ({ok:false});
+  await elements.device.ontoggle();
+  assert.equal(elements.model.textContent, '—');
+  assert.match(elements.deviceStatus.textContent, /unavailable/);
+  console.log('Telemetry and device information checks passed');
 })();

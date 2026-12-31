@@ -82,6 +82,18 @@ The stream reconnects automatically. Open two tabs and apply a lighting
 change in one to check that the other follows unless it has unsaved edits.
 Lighting writes still use `POST /api/light`.
 
+### Device information
+
+Expand **Device information** below the usage meters to see the chip model,
+revision, core count, Wi-Fi MAC, flash clock, active OTA partition,
+Arduino-ESP32 version and firmware compilation date and time. The build
+time comes from the compiler, so it may differ from local time.
+
+Opening the panel requests `GET /api/device` with dashboard credentials.
+The regular telemetry stream omits the MAC address. Collapse the panel
+before sharing screenshots. After an OTA update, reopen it to check the
+running slot and build timestamp.
+
 ### Storage and memory usage
 
 **PSRAM** stands for **Pseudo-Static Random Access Memory**. It gives the

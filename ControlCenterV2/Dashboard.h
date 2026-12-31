@@ -4,6 +4,7 @@
 #include <WebServer.h>
 #include <Preferences.h>
 #include <esp_ota_ops.h>
+#include <esp_arduino_version.h>
 
 WebServer panel(80);
 
@@ -74,7 +75,11 @@ button{background:#50ddef;color:#061824;font-weight:700;border:0}
 button:hover{filter:brightness(1.1)}
 button:disabled{opacity:.5;cursor:wait}
 #message{font-size:13px;min-height:19px;text-align:center;color:var(--cyan);margin-top:-9px}
-.usage{margin-top:18px}
+.usage,.device{margin-top:18px}
+.device summary{font-size:19px;font-weight:650;cursor:pointer}
+.device dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:20px;margin:20px 0 0}
+.device dd{overflow-wrap:anywhere}
+.device small{display:block;margin-top:12px}
 .meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:24px;margin:18px 0}
 .meters strong{font:600 16px monospace;color:var(--accent)}
 .meters progress{width:100%;display:block;height:9px;margin:10px 0;accent-color:var(--accent);border:none;border-radius:8px;overflow:hidden;background:#263650}
@@ -173,6 +178,20 @@ small,label,dt,.sub{font-size:13px}dd{font-size:14px}.axis{font-size:10px}
 </div>
 <p class="sub">Firmware usage measures the running app against its own partition. Other flash partitions are reserved for updates and data.</p>
 </section>
+<details class="card device" id="device">
+<summary>Device information</summary>
+<small id="deviceStatus" role="status">Open to load hardware details</small>
+<dl>
+<div><dt>Chip model</dt><dd id="model">—</dd></div>
+<div><dt>Revision</dt><dd id="revision">—</dd></div>
+<div><dt>CPU cores</dt><dd id="cores">—</dd></div>
+<div><dt>Wi-Fi MAC</dt><dd id="mac">—</dd></div>
+<div><dt>Flash clock</dt><dd id="flashClock">—</dd></div>
+<div><dt>Active OTA slot</dt><dd id="slot">—</dd></div>
+<div><dt>Arduino-ESP32</dt><dd id="coreVersion">—</dd></div>
+<div><dt>Firmware build</dt><dd id="built">—</dd></div>
+</dl>
+</details>
 <section class="card row" id="firmware">
 <div><h2>Firmware &amp; restart</h2><p class="sub">OTA access &nbsp; <strong id="ota">—</strong></p></div>
 <a class="action" href="/ota-admin/">Open administration ↗</a>
@@ -180,6 +199,24 @@ small,label,dt,.sub{font-size:13px}dd{font-size:14px}.axis{font-size:10px}
 </main>
 <script>
 const el = id => document.getElementById(id);
+
+async function loadDevice() {
+  if (!el('device').open) return;
+  const status = el('deviceStatus');
+  const fields = ['model','revision','cores','mac','flashClock','slot','coreVersion','built'];
+  for (const key of fields) el(key).textContent = '—';
+  status.textContent = 'Reading device information…';
+  try {
+    const response = await fetch('/api/device', {cache:'no-store'});
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    for (const key of fields) el(key).textContent = data[key] ?? '—';
+    status.textContent = 'Hide the MAC address before sharing screenshots.';
+  } catch {
+    status.textContent = 'Device unavailable. Close and reopen this panel to retry.';
+  }
+}
+el('device').ontoggle = loadDevice;
 
 let editing = false;
 let ready = false;
@@ -437,6 +474,28 @@ void formatStatus(char* json, size_t capacity) {
 
 #include "Telemetry.h"
 
+void sendDeviceInfo() {
+  if (!panelAuth()) return;
+  const esp_partition_t* app = esp_ota_get_running_partition();
+  const unsigned revision = ESP.getChipRevision();
+  char json[384];
+  int length = snprintf(json, sizeof(json),
+    "{\"model\":\"%s\",\"revision\":\"v%u.%u\",\"cores\":%u,"
+    "\"mac\":\"%s\",\"flashClock\":\"%u MHz\",\"slot\":\"%s\","
+    "\"coreVersion\":\"%u.%u.%u\",\"built\":\"%s %s\"}",
+    ESP.getChipModel(), revision / 100, revision % 100, (unsigned)ESP.getChipCores(),
+    WiFi.macAddress().c_str(), (unsigned)(ESP.getFlashChipSpeed() / 1000000),
+    app ? app->label : "Unknown",
+    (unsigned)ESP_ARDUINO_VERSION_MAJOR, (unsigned)ESP_ARDUINO_VERSION_MINOR,
+    (unsigned)ESP_ARDUINO_VERSION_PATCH, __DATE__, __TIME__);
+  panel.sendHeader("Cache-Control", "no-store");
+  if (length < 0 || length >= (int)sizeof(json)) {
+    panel.send(500, "text/plain", "Device information unavailable");
+    return;
+  }
+  panel.send(200, "application/json", json);
+}
+
 void sendSystemStatus() {
   if (!panelAuth()) return;
   char json[512];
@@ -590,6 +649,7 @@ void dashboardSetup() {
   });
 
   panel.on("/api/stream-token", HTTP_GET, telemetry::sendToken);
+  panel.on("/api/device", HTTP_GET, sendDeviceInfo);
   panel.on("/api/status", HTTP_GET, sendSystemStatus);
   panel.on("/api/light", HTTP_POST, updateLighting);
 
